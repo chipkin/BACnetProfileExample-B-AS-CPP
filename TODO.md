@@ -16,8 +16,9 @@ claimed and not faked.
 (stack PR #3937, commit `aeaa1a37e`): "This blocks the B-AS profile example
 (AA-AS-B) until it is done."
 
-**Evidence, re-checked 2026-10-26 at the Stack Pin `6.x` @ `69b6249f`
-(6.0.23):**
+**Evidence at v1.1.1, Stack Pin `6.x` @ `1e7dffe2b` (6.0.23).** The headers
+were re-checked at this pin on 2026-11-02 (the grep below); the wire check was
+last made on 2026-10-26 at `69b6249f`:
 
 - `submodules/cas-bacnet-stack/source/CASBACnetStackDLL.h` (the customer
   header) has no `AuthRequest` and no authorization-policy export. It names
@@ -33,11 +34,14 @@ claimed and not faked.
   and so is the `authRequest` dispatch in `BACnetConfirmedRequestProcessor.cpp`.
   A customer build therefore refuses AuthRequest even if the service bit were
   set.
-- New at `69b6249f`: the customer header's `BACnetStack_SetServiceEnabled`
-  documentation says AuthRequest is a service "which only a test-tool build
-  executes" (enabling it returns false), and the AuthRequest host hook the
-  stack added (`BACnetStackTestTool_RegisterCallbackProcessAuthRequest`) is a
-  test-tool export too.
+- The customer header's `BACnetStack_SetServiceEnabled` documentation says
+  AuthRequest is a service "which only a test-tool build executes" (enabling
+  it returns false), and the AuthRequest host hook
+  (`BACnetStackTestTool_RegisterCallbackProcessAuthRequest`) is a test-tool
+  export too.
+- New at `1e7dffe2b`: tokens the AuthRequest server issues are signed by the
+  application through `BACnetStackTestTool_RegisterCallbackSignAccessToken`,
+  and no unsigned token is issued; that is a test-tool export as well.
 - On the wire (this example at `69b6249f`): Protocol_Services_Supported leaves
   the auth-request bit clear, and an AuthRequest token-request (confirmed
   service 34) is answered with Reject, unrecognized-service.
@@ -51,7 +55,9 @@ The series builds against the customer-facing surface only (no
 onto `STACK_OPTION_DEVICE_AUTHORIZATION` / `STACK_OPTION_AUTH_REQUEST`, move
 the policy exports (and the four policy-term setters) to the customer header,
 and settle two open points - the scope parameter's shape, and that issued
-tokens are unsigned while cl. 17.4 requires ES256.
+tokens are unsigned while cl. 17.4 requires ES256. (At `1e7dffe2b` the stack's
+test-tool build has the application sign tokens, above; whether that settles
+the second point for the customer interface is for #2043.)
 
 **When it closes:** re-run the grep below at the new Stack Pin. If the exports
 are in `CASBACnetStackDLL.h` and a customer build answers AuthRequest,
@@ -76,6 +82,6 @@ interface this example uses; it does not hold for this example.
 
 DeviceCommunicationControl rows 9.24.1.6, .8, .9 and .10 are skipped because the
 test tool has no trigger it can drive on a device that only sends I-Am and
-I-Have (ref: `chipkin/chipkin-bacnet-testing-tool#355`). The test tool has no
-AA-AS-B section, so the Profile Function itself is not measured. No BTL FAIL
-remains at this release.
+I-Have. The test tool has no
+AA-AS-B section, so the Profile Function itself is not measured. The full
+VeriBACnet run at this release (2026-11-02) has no FAIL.

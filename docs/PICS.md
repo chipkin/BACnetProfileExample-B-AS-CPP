@@ -18,7 +18,7 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-AS |
 | **Product Model Number** | CAS BACnet Stack Example - B-AS |
-| **Application Software Version** | 1.1.0 |
+| **Application Software Version** | 1.1.1 |
 | **Firmware Revision** | 6.0.23.0 (the CAS BACnet Stack version) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 |
@@ -54,7 +54,7 @@ BIBBs are a superset of B-GENERAL's, this device also satisfies
 | DM-DCC-B | Device Management - DeviceCommunicationControl - B | yes |
 | AA-AS-B | Authorization Server - B (K.9.5) | **no** |
 
-**AA-AS-B is not implemented.** At the Stack Pin (`6.x` @ `69b6249f`,
+**AA-AS-B is not implemented.** At the Stack Pin (`6.x` @ `1e7dffe2b`,
 6.0.23), the policy exports an Authorization Server needs
 (`BACnetStack_AddAuthorizationPolicy`, `SetAuthorizationPolicyEntry`,
 `SetAuthorizationPolicyEnabled`) exist only in `CASBACnetStackTestToolDLL.h`,
@@ -100,7 +100,7 @@ which is the AA-AS-B gap itself).
 
 Segmentation is **supported in both directions**
 (`Segmentation_Supported` = `segmented-both`), by the stack: at `6.x` @
-`69b6249f` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
+`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
 #2992), and this example keeps the stack's defaults - `Max_Segments_Accepted`
 16 and `APDU_Segment_Timeout` read on the wire. Table 12-13 footnote 1: "These
 properties are required if, and shall be present only if, segmentation of any

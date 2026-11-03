@@ -5,7 +5,7 @@
 > (ASHRAE 135-2024 Annex L.14.1, Clause 17) - through its customer interface,
 > so this example stays published but is **blocked** on that stack gap
 > ([cas-bacnet-stack#2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043)).
-> At stack `6.x` @ `69b6249f` the AuthRequest service handler and the
+> At stack `6.x` @ `1e7dffe2b` the AuthRequest service handler and the
 > authorization-policy exports compile only into the stack's test-tool build,
 > so a customer build refuses AuthRequest and has no way to configure a policy;
 > on 2026-10-15 the stack owner ruled that they are not promoted to the
@@ -37,9 +37,9 @@ This example claims **only** the B-AS profile's DS/DM base - see
 [What this example supports](#what-this-example-supports) for the one BIBB
 (AA-AS-B) it does not implement, and why.
 
-> **Versions:** this document describes **example v1.1.0**, built and verified
-> against **CAS BACnet Stack 6.0.23** (`6.x` @ `69b6249f`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.5.0**.
+> **Versions:** this document describes **example v1.1.1**, built and verified
+> against **CAS BACnet Stack 6.0.23** (`6.x` @ `1e7dffe2b`), at
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.6.1**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -97,7 +97,7 @@ honestly-documented gap.
 | DM-DCC-B | Device Management - DeviceCommunicationControl - B | ✅ |
 | AA-AS-B | Authorization - Authorization Server - B | ❌ **blocked on [stack #2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043)** - see [TODO.md](TODO.md) |
 
-**AA-AS-B: blocked on the stack.** At the Stack Pin (`6.x` @ `69b6249f`,
+**AA-AS-B: blocked on the stack.** At the Stack Pin (`6.x` @ `1e7dffe2b`,
 6.0.23) the policy exports (`BACnetStack_AddAuthorizationPolicy`,
 `SetAuthorizationPolicyEntry`, `SetAuthorizationPolicyEnabled`) exist only in
 `CASBACnetStackTestToolDLL.h`, and the AuthRequest service handler itself
@@ -215,9 +215,9 @@ CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
 Expected output:
 
 ```
-BACnet Authorization Server (B-AS) Example - C++ v1.1.0
+BACnet Authorization Server (B-AS) Example - C++ v1.1.1
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.5.0
+Common helper (common/) version: 3.6.1
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
 FYI: Device 389023 ("Chipkin Example B-AS") ready. Vendor ID 389. Press 'h' for help.
@@ -330,7 +330,7 @@ There is one example repository per standardized device profile in ASHRAE 135-20
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LSC** Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) 🚧 | Ask | Ask | Ask | Ask | Ask |
+| **B-LSC** Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
 | **B-ALSC** Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Access control controllers (Annex L.6)
@@ -398,7 +398,7 @@ Client-side profiles.
 | **B-EWS** Elevator Workstation | planned | — | — | — | — | — |
 | **B-AEWS** Advanced Elevator Workstation | planned | — | — | — | — | — |
 
-🚧 = in progress. ⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
+⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
 <!-- PROFILE-TABLE:END -->
 
 ## References
