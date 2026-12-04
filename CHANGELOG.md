@@ -10,6 +10,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- **README** in the series' section order, with links to bacnetstack.com (the
+  B-AS profile, each BIBB, building, presets, troubleshooting,
+  DeviceCommunicationControl, the references) and the regenerated profile
+  table. The Blocked Example note is short and says what a client sees: an
+  AuthRequest is answered with a Reject (`unrecognized-service`). The
+  DeviceCommunicationControl section moved under "The scenario". The Build
+  section says why there is no `STACK_OPTION_PROFILE_B_AS` preset to use.
+- **main.cpp** sections numbered 1..4 by what they do; the header names
+  `--deviceName` and no longer names a stack commit; the property-callback,
+  Network Port and run-loop comments link the matching bacnetstack.com pages;
+  the password check is one `PasswordAccepted()` function.
+- **TODO, TUTORIAL, PICS, tests/README, AGENTS:** plain words ("the stack's
+  public API"), no private stack links, internal stack names, test-tool runs or
+  history notes; the stack-header check moved to AGENTS.md. `docs/plan.md`
+  removed.
+
+### Fixed
+
+- The DeviceCommunicationControl comment no longer says an unset `errorCode`
+  goes out as `success`: the stack presets SECURITY / password-failure.
+- The dead Network Port `APDU_Length` branch in `GetPropertyUnsignedInteger`
+  is removed: the stack answers it.
+- The Get-callback comment and TUTORIAL no longer say a declined
+  `Object_Name` reads "undefined" (it reads `Object <type>,<instance>`).
 
 ## [1.1.1] - 2026-11-02
 

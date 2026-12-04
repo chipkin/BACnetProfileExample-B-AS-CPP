@@ -4,8 +4,15 @@
 // =============================================================================
 // BACnet Profile Example - B-AS (Authorization Server) - C++
 //
-// This example shows the CAS BACnet Stack customer-facing surface needed for the
-// BACnet "B-AS" (Authorization Server) device profile's DS/DM base:
+// BLOCKED EXAMPLE. This example implements as much of the BACnet "B-AS"
+// (Authorization Server) device profile as the CAS BACnet Stack supports today.
+// That does not include what a B-AS is for: issuing access tokens to
+// authorization clients with the AuthRequest service (AA-AS-B, ANSI/ASHRAE
+// 135-2024 Annex L.14.1, Clause 17). AuthRequest is not on the stack's public API
+// yet (stack #2043), so this device answers an AuthRequest with a Reject
+// (unrecognized-service) and issues no tokens. See README.md and TODO.md.
+//
+// What it does implement is the rest of the profile:
 //
 //     DS-RP-B   - respond to ReadProperty requests
 //     DM-DDB-B  - respond to Who-Is with I-Am, and announce on start-up
@@ -13,20 +20,12 @@
 //     DM-DCC-B  - respond to DeviceCommunicationControl messages: a management
 //                 station can tell this device to stop, or resume, communicating.
 //
-// BLOCKED EXAMPLE. AA-AS-B (Authorization Server - B, ASHRAE 135-2024 K.9.5:
-// issuing access tokens with the AuthRequest service, Clause 17) is the B-AS
-// Profile Function, and it is NOT implemented here. It is not faked: see TODO.md
-// for the stack gap and its evidence (stack issue #2043). Short version - at the
-// Stack Pin (6.x @ 69b6249f) the AuthRequest handler and the authorization
-// policy exports (BACnetStack_AddAuthorizationPolicy and friends) compile only
-// into the stack's test-tool build, not the customer-facing DLL surface this
-// repo is restricted to, so AA-AS-B cannot be executed here.
-//
-// The device exposes the same three read-only sensor objects plus the Network
-// Port object every base-series example does. Each object is given a colour name
+// The device exposes three read-only sensor objects plus the Network Port
+// object that every BACnet device must have. Each object is given a colour name
 // (a convention shared across this example series):
 //
-//     Device 389023          "Chipkin Example B-AS"    (instance configurable with --deviceID)
+//     Device 389023          "Chipkin Example B-AS"    (instance configurable with --deviceID,
+//                                                       Object_Name with --deviceName)
 //     Analog Input  1        "Bronze"     (REAL, degrees Celsius; starts at 21.5)
 //     Binary Input  1        "Emerald"    (active / inactive)
 //     Multi-State Input 1    "Hot Pink"   (an enumerated state, 1..3)
@@ -42,7 +41,8 @@
 //
 // Interactive keys (handled by the shared helper): h = help, q = quit,
 // up/down = nudge Analog Input 1 by +/-1.1. Command line: --port <n>,
-// --deviceID <n>, --deviceName <text>, --xml.
+// --deviceID <n>, --deviceName <text>, --xml. The DeviceCommunicationControl
+// password is the DCC_PASSWORD constant below.
 //
 // All the UDP/stack plumbing lives in common/CASExampleHelper so this file can
 // stay focused on the BACnet logic.
@@ -67,7 +67,7 @@
 using namespace CASBACnetStackExampleConstants;
 
 // -----------------------------------------------------------------------------
-// 1. Example + device configuration
+// 1. Configuration: the device's identity, its objects and their values
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet Authorization Server (B-AS) Example - C++";
 static const char* APP_VERSION = "1.1.1";
@@ -86,6 +86,8 @@ static uint32_t g_deviceInstance = 389023;
 //
 // This block is the ship checklist. Every constant below has a note saying what
 // to change it to; nothing here is safe to leave at its example value.
+// The full checklist for a new device:
+//   https://bacnetstack.com/documentation/getting-started/new-device-checklist/
 // -----------------------------------------------------------------------------
 
 // Your BACnet Vendor Identifier. 389 = Chipkin Automation Systems; change this
@@ -94,17 +96,14 @@ static uint32_t g_deviceInstance = 389023;
 // Update VENDOR_NAME below to match.
 static const uint32_t VENDOR_IDENTIFIER = 389;
 
-// The Device object's Object_Name - the DEFAULT one.
-//
-// THIS IS THE ONE THAT WILL BITE YOU. Object_Name must be unique across the
-// whole BACnet internetwork (cl. 12.1.1.4), so it must be per-unit configurable,
-// exactly like the instance. This example takes it at start-up with
-// --deviceName <text> (common/ ParseDeviceNameArg, read into g_deviceName in
-// main()); DEVICE_NAME is only what a unit announces when nobody configured it.
-// Ship two units without --deviceName and BOTH announce the same Object_Name -
-// a spec violation, and a hard BTL failure. In your product, configure the name
-// per unit (a serial number, DIP switches, a config file, or this argument) and
-// change the default below to something that says "not configured yet".
+// The Device object's Object_Name - the DEFAULT one. Object_Name must be unique
+// across the whole BACnet internetwork (cl. 12.1.1.4), so, like the instance, it
+// must be configurable per unit. This example takes it at start-up with
+// --deviceName <text>; DEVICE_NAME is only what a unit announces when nobody
+// configured it, and two such units would share a name, which the standard
+// forbids. In your product, configure the name per unit (a serial number, DIP
+// switches, a config file, or this argument) and change the default below to
+// something that says "not configured yet".
 static const char* DEVICE_NAME = "Chipkin Example B-AS";
 static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 
@@ -115,26 +114,11 @@ static const char* DEVICE_DESCRIPTION =
     "Demonstrates DS-RP-B + DM-DDB-B + DM-DOB-B + DM-DCC-B with read-only "
     "sensor inputs. AA-AS-B not implemented - see TODO.md.";
 
-// Device identity strings (read by clients, and used to populate I-Am).
-//   VENDOR_NAME - your company name; it must match VENDOR_IDENTIFIER above.
-//   MODEL_NAME  - your model designation. This is what a building operator reads
-//                 to identify your device in a discovery tool.
+// VENDOR_NAME must match VENDOR_IDENTIFIER; MODEL_NAME is what an operator reads
+// to identify your device. Application_Software_Version serves APP_VERSION, and
+// Firmware_Revision serves the stack's version (g_firmwareRevision, set in main()).
 static const char* VENDOR_NAME = "Chipkin Automation Systems";
 static const char* MODEL_NAME = "CAS BACnet Stack Example - B-AS";
-
-// Application_Software_Version (12) is just APP_VERSION - one source of
-// truth, so it can never drift from what --version/the startup banner
-// prints (it did drift: this used to be a separate hardcoded "1.0.0"
-// constant nobody updated across patch releases).
-//
-// Firmware_Revision (44) is meant to name the underlying platform/stack,
-// not this example's own version - built at runtime from the CAS BACnet
-// Stack's own BACnetStack_GetAPIMajorVersion()/etc. (the same 4 calls
-// common/CASExampleHelper.cpp's PrintVersion() already uses for the
-// startup banner's "CAS BACnet Stack version: X.Y.Z.W" line), so it can
-// never go stale either - see g_firmwareRevision below, populated once
-// right after LoadBACnetFunctions() succeeds (those functions are what
-// the version getters themselves are, so they must be loaded first).
 static std::string g_firmwareRevision;
 
 // The sensor objects (all instance 1) and their colour names.
@@ -146,7 +130,6 @@ static const uint32_t MULTI_STATE_INPUT_NUMBER_OF_STATES = 3;
 // The Network Port object - every BACnet device must have one. It represents
 // the BACnet/IP port this device communicates on.
 static const uint32_t NETWORK_PORT_INSTANCE = 1;       // "Vermilion"
-static const uint32_t MAX_APDU_LENGTH = 1476;          // BACnet/IP APDU length
 
 // BACnet/IP addressing the Network Port reports. The IP address and subnet mask
 // are filled in at start-up from the host's primary interface; the gateway is
@@ -162,56 +145,35 @@ static uint16_t g_bacnetIpUdpPort = 47808;
 // hardware instead.
 static float g_analogInput1Value = 21.5f;
 
-// DeviceCommunicationControl password. A management station may include a password
-// with a DeviceCommunicationControl (or ReinitializeDevice) request; the device
-// requires it to match if configured, or accepts any request if left "". A real
-// deployment should set a non-empty password here.
+// DeviceCommunicationControl password (DM-DCC-B). A management station may send
+// a password with a DeviceCommunicationControl request; when this is set, a
+// wrong or missing one is refused with SECURITY / password-failure. "" (as here)
+// means no password is required. Pick your own password (and store it somewhere
+// better than a compile-time string literal - a config file or secure storage)
+// before you ship.
 static const char* DCC_PASSWORD = "";  // "" = no password required
 
 // -----------------------------------------------------------------------------
-// 2. Property "get" callbacks
+// 2. Property Get callbacks: answer a client's ReadProperty
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
 //
-// The stack calls these when a client reads a property. For each data type the
-// stack uses a separate callback. We return true (and fill *value) when we
-// recognise the (object, property) pair, and false otherwise.
+// The stack calls these when a client reads a property, one callback per data
+// type. Return true (and fill *value) for an (object, property) pair you serve,
+// and false for anything else.
 //
-// THE errorCode OUT-PARAMETER. Every Get callback ends with uint32_t* errorCode.
-// The stack PRESETS it to success (84) before the call, and reads it only if you
-// return false. That gives a declining callback two distinct meanings:
+// A false return is not always an error on the wire. The stack answers an error
+// only for the few properties it will not invent (Present_Value,
+// Number_Of_States, Relinquish_Default, Local_Date, Local_Time). For any other
+// property it substitutes a default: Object_Name "Object <type>,<instance>",
+// Units no-units, otherwise a zero value. Required Device properties such as
+// Max_APDU_Length_Accepted are answered that way, so do not end a callback with
+// an error. The last argument, errorCode, is read only when you return false:
+// set it only where this device knows the read is wrong (here, only State_Text
+// with an index past the end).
 //
-//   1. return false and LEAVE errorCode ALONE  -> "I have no opinion on this
-//      property." The stack falls back to its own handling (see below).
-//   2. return false and SET *errorCode         -> "This read fails, with THIS
-//      BACnet error." The client gets exactly that Error-PDU.
-//
-// Option 2 is new (CAS BACnet Stack issue #974); before it, a Get callback had
-// no way to name an error at all. Do not reach for it reflexively - option 1 is
-// still the right answer most of the time, for the reason in the next paragraph.
-//
-// WHAT false-WITHOUT-AN-ERROR-CODE ACTUALLY DOES - the most important paragraph
-// in this file, and the opposite of what most people assume. It does NOT
-// reliably produce a BACnet error. The stack errors only for the handful of
-// properties it refuses to invent: Present_Value, Number_Of_States,
-// Relinquish_Default, Local_Date, Local_Time, and a Network Port's APDU_Length
-// (declining one of those now reads back as Error: read-access-denied, where
-// older stack versions said value-not-initialized).
-// For EVERYTHING ELSE, a false return means the stack SILENTLY SUBSTITUTES a
-// default:
-//     Object_Name -> the literal string "undefined"
-//     Units       -> no-units (95)
-//     otherwise   -> a datatype zero-value
-//
-// AND THAT FALLBACK IS LORE-BEARING, WHICH IS WHY WE DO NOT "FIX" IT HERE.
-// It is tempting to end every callback with *errorCode = unknown-property so
-// nothing is ever silently invented. That breaks the device. The stack relies on
-// the decline-and-fabricate path to answer required properties the application
-// is not expected to serve - the Device's Max_APDU_Length_Accepted, APDU_Timeout
-// and Number_Of_APDU_Retries among them. Name an error on the catch-all return
-// and those required properties start failing instead of answering.
-// So: set *errorCode ONLY where THIS device knows the read is wrong. There is
-// exactly one such case below (State_Text with an out-of-range array index); the
-// catch-all `return false` at the end of each callback deliberately leaves
-// errorCode alone.
+// Adding an object? Most callbacks match on type AND instance, so a new instance
+// falls through them silently. TUTORIAL.md "Add a second analog input" lists
+// every edit, and why the result must be read back and compared.
 // -----------------------------------------------------------------------------
 
 // REAL (floating point) - the Analog Input's Present_Value.
@@ -220,7 +182,7 @@ bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
                      float* value, const bool useArrayIndex,
                      const uint32_t propertyArrayIndex, uint32_t* errorCode) {
     (void)useArrayIndex;
-    (void)errorCode;   // see "THE errorCode OUT-PARAMETER" above: we decline without naming an error
+    (void)errorCode;   // declines without naming an error (see the section 2 header)
     (void)propertyArrayIndex;
     if (deviceInstance == g_deviceInstance &&
         objectType == OBJECT_TYPE_ANALOG_INPUT &&
@@ -313,10 +275,6 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
         return true;
     }
     if (objectType == OBJECT_TYPE_NETWORK_PORT && objectInstance == NETWORK_PORT_INSTANCE) {
-        if (propertyIdentifier == PROPERTY_IDENTIFIER_APDU_LENGTH) {
-            *value = MAX_APDU_LENGTH;
-            return true;
-        }
         if (propertyIdentifier == PROPERTY_IDENTIFIER_REFERENCE_PORT) {
             *value = NETWORK_PORT_REFERENCE_PORT_NONE;
             return true;
@@ -391,7 +349,9 @@ static bool ReturnCharacterString(const char* text, char* value,
                                   const uint32_t maxElementCount,
                                   uint8_t* encodingType) {
     uint32_t length = (uint32_t)strlen(text);
-    if (length > maxElementCount) {
+    // The stack holds at most maxElementCount - 1 octets: a string that fills the
+    // whole buffer is refused, so cut it one octet shorter.
+    if (maxElementCount > 0 && length >= maxElementCount) {
         // Truncate SILENTLY to fit the stack's buffer. maxElementCount is
         // MAX_CHARACTER_STRING_SIZE (256 in this build), and our longest string
         // (DEVICE_DESCRIPTION) fits with room to spare - so this never trips
@@ -400,7 +360,7 @@ static bool ReturnCharacterString(const char* text, char* value,
         // with nothing on the wire or console to tell you. If you lengthen any
         // served string, check it against MAX_CHARACTER_STRING_SIZE for your
         // target, or make this truncation loud.
-        length = maxElementCount;
+        length = maxElementCount - 1;
     }
     memcpy(value, text, length);
     *valueElementCount = length;
@@ -480,85 +440,77 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 }
 
 // -----------------------------------------------------------------------------
-// 2b. DeviceCommunicationControl callback (DM-DCC-B)
+// 3. DeviceCommunicationControl: password-checked communication control (DM-DCC-B)
+//    https://bacnetstack.com/documentation/using-the-stack/device-communication-control/
 //
 // A management station sends DeviceCommunicationControl to tell a device to stop
-// or resume communicating - useful to quiet a noisy device during commissioning.
-// The CAS BACnet Stack runs the actual enable/disable state machine (and the
-// optional re-enable timer) for us; this callback's job is to (a) validate the
-// optional password and (b) let the application know what was asked.
+// or resume initiating messages - useful to quiet a noisy device during
+// commissioning. The CAS BACnet Stack runs the enable/disable state machine (and
+// the optional re-enable timer); this callback checks the optional password and
+// tells the application what was asked.
 //
-//   enableDisable: 0 = enable (resume), 1 = disable (stop initiating AND
-//                  responding), 2 = disable-initiation (keep responding).
-//   useTimeDuration/timeDuration: if set, the device auto-re-enables after
-//                  timeDuration minutes. The stack handles that timer.
-//
-// Return true to accept (the stack then applies the new communication state), or
-// false with *errorCode = password-failure to reject a bad password.
-//
-// NOTE (Protocol_Revision >= 20): the plain "disable" value (1) is DEPRECATED.
-// Even if this callback accepts it, the stack rejects the request with
-// service-request-denied - the standard now expects "disable-initiation" (2)
-// (the device keeps answering reads but stops initiating). So at rev 30 only
-// enable (0) and disable-initiation (2) actually take effect.
+// Return true to accept. On a false return, set *errorCode to the error you
+// mean, on every path. If you leave it unset, DeviceCommunicationControl answers
+// SECURITY / password-failure (the stack presets that code).
+// DeviceCommunicationControl sends optional-functionality-not-supported and
+// service-request-denied as SERVICES errors, and any other code as SECURITY /
+// password-failure.
 // -----------------------------------------------------------------------------
+
+// The password check. A device with no configured password (DCC_PASSWORD == "")
+// accepts any request. The stack hands over the password with its length;
+// compare the length first, then the bytes - never strcmp a BACnet
+// CharacterString, which may legitimately contain a NUL. The byte loop does not
+// stop at the first wrong byte, but do not read it as a security measure: the
+// password crosses the wire in PLAINTEXT, so it is a guard against accidents,
+// not a security boundary. If you need real protection, use BACnet/SC.
+static bool PasswordAccepted(const char* password, uint32_t passwordLength) {
+    const uint32_t requiredLength = (uint32_t)strlen(DCC_PASSWORD);
+    if (requiredLength == 0) {
+        return true; // no password required
+    }
+    if (password == NULL || passwordLength != requiredLength) {
+        return false;
+    }
+    unsigned diff = 0;
+    for (uint32_t i = 0; i < requiredLength; ++i) {
+        diff |= (unsigned)((unsigned char)password[i] ^ (unsigned char)DCC_PASSWORD[i]);
+    }
+    return diff == 0;
+}
+
+// enableDisable: 0 = enable (resume), 1 = disable (deprecated), 2 =
+// disable-initiation (keep responding, stop initiating). useTimeDuration/
+// timeDuration: if set, the device re-enables itself after timeDuration
+// minutes; the stack runs that timer. At Protocol_Revision 20 and later the
+// stack refuses the deprecated plain "disable" (1) with service-request-denied,
+// even if this callback accepts it.
 bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t enableDisable,
                                 const char* password, const uint8_t passwordLength,
                                 const bool useTimeDuration, const uint16_t timeDuration,
                                 uint32_t* errorCode) {
     if (deviceInstance != g_deviceInstance) {
-        // Not our device. Set *errorCode even here - a false return with
-        // *errorCode unset ships "Error Code = success(84)", which is
-        // meaningless on the wire.
         *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
         return false;
     }
-
-    // Check the password if this device requires one. A device with no configured
-    // password (DCC_PASSWORD == "") accepts any request.
-    //
-    // Compare by LENGTH FIRST, then bytes: a BACnet CharacterString may legitimately
-    // contain embedded NULs, and strcmp would silently compare only up to the
-    // first one. Never strcmp a wire string.
-    const size_t requiredLength = strlen(DCC_PASSWORD);
-    if (requiredLength > 0) {
-        bool matches = (password != NULL) && (passwordLength == requiredLength);
-        if (matches) {
-            for (size_t i = 0; i < requiredLength; ++i) {
-                if (password[i] != DCC_PASSWORD[i]) {
-                    matches = false;
-                    break;
-                }
-            }
-        }
-        if (!matches) {
-            printf("DeviceCommunicationControl: REJECTED (password failure)\n");
-            *errorCode = ERROR_CODE_PASSWORD_FAILURE;
-            return false;
-        }
+    if (!PasswordAccepted(password, passwordLength)) {
+        printf("DeviceCommunicationControl: REJECTED (password failure)\n");
+        *errorCode = ERROR_CODE_PASSWORD_FAILURE;
+        return false;
     }
-
     const char* action = (enableDisable == DCC_ENABLE) ? "enable (resume communication)" :
                          (enableDisable == DCC_DISABLE) ? "disable (1) - DEPRECATED, the stack will reject this" :
-                         (enableDisable == DCC_DISABLE_INITIATION) ? "disable-initiation (keep responding)" :
-                         "unknown";
+                         (enableDisable == DCC_DISABLE_INITIATION) ? "disable-initiation (keep responding)" : "unknown";
     if (useTimeDuration) {
         printf("DeviceCommunicationControl: %s for %u minute(s)\n", action, timeDuration);
     } else {
         printf("DeviceCommunicationControl: %s (indefinitely)\n", action);
     }
-    // Accept. Nothing to write to *errorCode on the success path.
-    //
-    // IMPORTANT: this callback MUST set *errorCode on EVERY `false` return. The
-    // DCC path has no default - the stack pre-initialises errorCode to
-    // BACnetErrorCode::success (84, NOT 0) and only names an error class from
-    // what we set. This differs from the Get* callbacks above, whose catch-all
-    // `false` deliberately leaves errorCode alone; do not carry that habit here.
     return true;
 }
 
 // -----------------------------------------------------------------------------
-// 3. main()
+// 4. main(): load the stack, create the device and its objects, then run it
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv) {
     // Show printf output immediately, even when stdout is piped to a file.
@@ -576,11 +528,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // g_firmwareRevision (Device object property 44) - see its own doc
-    // comment above for why this is the STACK's version, not this example's
-    // own (that's Application_Software_Version/APP_VERSION instead). Must
-    // happen after LoadBACnetFunctions() (these getters ARE some of the
-    // functions it loads) and before the Device object is ever readable.
+    // Firmware_Revision is the stack's version (Application_Software_Version is
+    // APP_VERSION). Set it after LoadBACnetFunctions(), which loads these getters.
     {
         char buf[32];
         snprintf(buf, sizeof(buf), "%u.%u.%u.%u",
@@ -624,14 +573,15 @@ int main(int argc, char** argv) {
     CASExampleHelper::SetNetworkPortInstance(NETWORK_PORT_INSTANCE);
     // The transport + time callbacks are shared boilerplate.
     CASExampleHelper::RegisterCommonCallbacks();
-    // The property callbacks are specific to this example.
+    // The property callbacks are specific to this example (section 2).
+    // https://bacnetstack.com/documentation/api-reference/property-callbacks/
     BACnetStack_RegisterCallbackGetPropertyReal(GetPropertyReal);
     BACnetStack_RegisterCallbackGetPropertyEnumerated(GetPropertyEnumerated);
     BACnetStack_RegisterCallbackGetPropertyUnsignedInteger(GetPropertyUnsignedInteger);
     BACnetStack_RegisterCallbackGetPropertyCharacterString(GetPropertyCharString);
     BACnetStack_RegisterCallbackGetPropertyBool(GetPropertyBool);
     BACnetStack_RegisterCallbackGetPropertyOctetString(GetPropertyOctetString);
-    // The DeviceCommunicationControl callback makes this a B-AS (DM-DCC-B).
+    // DeviceCommunicationControl (DM-DCC-B, section 3).
     BACnetStack_RegisterCallbackDeviceCommunicationControl(DeviceCommunicationControl);
 
     // --- Create the device --------------------------------------------------
@@ -640,13 +590,14 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Enable the services a B-AS's DS/DM base must execute: ReadProperty
+    // Enable the services this B-AS must execute: ReadProperty
     // (DS-RP-B) and DeviceCommunicationControl (DM-DCC-B). We set them
     // explicitly to make the profile requirements obvious.
     //
     // We deliberately do NOT enable WriteProperty, ReadPropertyMultiple,
     // SubscribeCOV, or any alarm/event service: they are not part of this
-    // profile's required set.
+    // profile's required set. AuthRequest is required, but the stack's public
+    // API cannot execute it yet (the Blocked Example note in README.md).
     if (!BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_READ_PROPERTY, true)) {
         printf("Error: Failed to enable the ReadProperty service.\n");
         return 1;
@@ -658,13 +609,12 @@ int main(int argc, char** argv) {
 
     // Discovery: Who-Is/I-Am (DM-DDB-B) and Who-Has/I-Have (DM-DOB-B).
     //
-    // These need enabling even though the device already ANSWERS them. The
-    // stack's service defaults are whoIs + whoHas + readProperty only
-    // (BACnetDBDevice.cpp) - iAm and iHave are left FALSE. Who-Is is answered and
-    // the start-up I-Am is sent regardless, because neither is gated on the bit;
-    // but Protocol_Services_Supported is emitted verbatim from that bitstring, so
-    // without these calls the device DOES I-Am and I-Have while telling every
-    // client it supports neither. The README claims DM-DDB-B and DM-DOB-B; this
+    // These need enabling even though the device already ANSWERS them. By
+    // default the stack enables only Who-Is, Who-Has and ReadProperty. Who-Is is
+    // answered and the start-up I-Am is sent regardless, but
+    // Protocol_Services_Supported lists only the enabled services, so without
+    // these calls the device sends I-Am and I-Have while telling every client it
+    // supports neither. The README claims DM-DDB-B and DM-DOB-B; this
     // is what makes the claim true on the wire.
     if (!BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_WHO_IS, true) ||
         !BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_I_AM, true) ||
@@ -690,6 +640,7 @@ int main(int argc, char** argv) {
     }
 
     // --- Add the Network Port object ----------------------------------------
+    // https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/
     // Every BACnet device (Protocol_Revision 17+) must have at least one Network
     // Port object describing the port it talks on. This one is the BACnet/IP
     // application port; it is the lowest layer, so its reference port is "none".
@@ -745,6 +696,7 @@ int main(int argc, char** argv) {
     // --- Run the stack ------------------------------------------------------
     // BACnetStack_Tick() processes incoming messages and timers. Call it
     // continuously, and poll the keyboard for interactive commands.
+    // https://bacnetstack.com/documentation/using-the-stack/lifecycle/
     bool running = true;
     while (running) {
         BACnetStack_Tick();

@@ -1,11 +1,11 @@
 # B-AS Wire Tests
 
 Tests that drive the running example over BACnet/IP from outside it. B-AS is a
-**Blocked Example** (stack #2043): its Profile Function, answering AuthRequest
-with access tokens, cannot be performed through the stack's customer interface,
-so there is nothing to test for it yet. What is tested is the profile's DS/DM
-base, the way a client discovering the device sees it: every property every
-object lists must read as a value. They are written against the series' shared
+**Blocked Example** (stack #2043): what it is for, answering AuthRequest with
+access tokens, cannot be done through the stack's public API, so there is
+nothing to test for it yet. What is tested is the rest of the profile, the way a
+client discovering the device sees it: every property every object lists must
+read as a value. They are written against the series' shared
 harness in [`../wiretest/`](../wiretest/README.md) (vendored, like `common/`);
 everything specific to this example is here. Python 3 standard library only -
 nothing to `pip install`.
@@ -26,18 +26,18 @@ CI (`.github/workflows/release.yml`) runs it on Linux after the smoke test.
 ## The setup
 
 ```
-test client (127.0.0.1, ephemeral UDP port)  - the Peer
+test client (127.0.0.1, ephemeral UDP port)  - the client
     |  BACnet/IP, unicast
 BACnetExampleBAS  UDP --port                 - Device 389023
 ```
 
-The Peer is a Python BACnet client (`wiretest.Client`), never another example's
+The client is a Python BACnet client (`wiretest.Client`), never another example's
 binary. It plays a BACnet client such as Chipkin BACnet Explorer.
 
 ## `discovery_test.py` - every listed property reads as a value
 
-Copied from B-SS-CPP (`da3e96f`); only the device instance, executable name
-and port differ.
+The same discovery test every example in the series has; only the device
+instance, executable name and port differ.
 
 1. **Who-Is** (for 389023, unicast) -> the device's I-Am.
 2. **Device `Object_List`** names exactly the Device, Analog Input 1, Binary
@@ -50,10 +50,7 @@ and port differ.
    and fails the check. 135-2024 cl. 12.1.1.4.1: Property_List holds "one
    property identifier for each property that exists within the object".
 4. Network Port 1's **`IP_DNS_Server` (406)**, **`FD_BBMD_Address` (418)** and
-   **`FD_Subscription_Lifetime` (419)** are each listed and read as a value -
-   the three reads Chipkin BACnet Explorer found failing at stack 6.0.21
-   (reported against B-SS-CPP as #20, #21, #22; this example sets up its Network
-   Port the same way).
+   **`FD_Subscription_Lifetime` (419)** are each listed and read as a value.
 
 ## Results
 
