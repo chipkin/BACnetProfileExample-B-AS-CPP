@@ -58,8 +58,8 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBAS [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"]   # Linux/macOS
-.\build\Release\BACnetExampleBAS.exe [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"]   # Windows
+./build/BACnetExampleBAS [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"] [--dcc-password <text>] [--xml]   # Linux/macOS
+.\build\Release\BACnetExampleBAS.exe [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"] [--dcc-password <text>] [--xml]   # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1.
@@ -73,7 +73,8 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   or ReadPropertyMultiple - they are not part of B-AS's required set.
 - DeviceCommunicationControl (DM-DCC-B): the stack runs the enable/disable state
   machine; the `DeviceCommunicationControl` callback checks the password with
-  `PasswordAccepted()` against `DCC_PASSWORD` and logs. The deprecated plain
+  `CASExampleHelper::PasswordMatches()` against `--dcc-password` (default "",
+  none required) and logs. The deprecated plain
   `disable` (1) is rejected by the stack at Protocol_Revision >= 20 - only
   `enable` (0) and `disable-initiation` (2) apply. Set `*errorCode` on every
   `false` return: an unset code goes out as SECURITY / password-failure.
@@ -108,8 +109,8 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 
 ## How to verify a change
 
-The Wire Tests in `tests/` automate the discovery half of this (README "Wire
-Tests"): `python3 tests/run_wire_tests.py --exe build/BACnetExampleBAS`. Run them
+The Wire Tests in `tests/` automate discovery and DeviceCommunicationControl
+(README "Wire Tests"): `python3 tests/run_wire_tests.py --exe build/BACnetExampleBAS`. Run them
 after any change. Beyond them, verification is behavioural:
 
 1. Build, then run one instance on a clear UDP port.
@@ -122,7 +123,7 @@ after any change. Beyond them, verification is behavioural:
    `unrecognized-service` - neither is part of this profile's required set.
 5. **DeviceCommunicationControl**: confirm `disable-initiation` and `enable`
    SimpleACK, the deprecated `disable` is rejected (service-request-denied), and a
-   wrong password (if `DCC_PASSWORD` is set) is rejected (password-failure).
+   wrong password (with `--dcc-password` set) is rejected (password-failure).
 6. If you changed the objects or their properties, regenerate `docs/PICS.md`
    (`python tools/gen-objects-properties.py BACnetProfileExample-B-AS-CPP` from
    the series root) and confirm no row comes out flagged with ⚠.
@@ -131,10 +132,10 @@ after any change. Beyond them, verification is behavioural:
 
 Copy-source bookkeeping, kept here rather than in the customer-facing files:
 `main.cpp` started from B-SS-CPP (the three sensor objects and the Network
-Port). The DeviceCommunicationControl section and `PasswordAccepted()` match
-B-ACCR-CPP's (from B-AAC-CPP), with the password as a constant rather than a
-`--dcc-password` option. `tests/discovery_test.py` was copied from B-SS-CPP
-(`da3e96f`); only the device instance, executable name and port differ.
+Port). The DeviceCommunicationControl section and `--dcc-password` match
+B-AAC-CPP's. `tests/discovery_test.py` was copied from B-SS-CPP (`da3e96f`);
+only the device instance, executable name and port differ. `tests/dcc_test.py`
+follows B-SS-CPP's (`fbbfd63`), written against this repo's wiretest 0.6.0.
 
 ## Releasing
 

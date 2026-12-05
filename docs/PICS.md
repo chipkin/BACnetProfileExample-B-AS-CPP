@@ -80,8 +80,8 @@ response to Who-Is.
 `disable-initiation` (2); the deprecated plain `disable` (1) is rejected by the
 stack itself at Protocol_Revision >= 20 with `service-request-denied`, even
 though the application callback would accept it. An optional password is
-checked when `DCC_PASSWORD` is configured (shipped empty, so any password is
-accepted).
+checked when one is set with `--dcc-password` (default empty, so any password
+is accepted).
 
 Any other confirmed service - including WriteProperty, ReadPropertyMultiple,
 and AuthRequest - is answered with a Reject (`unrecognized-service`). That is

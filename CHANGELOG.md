@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`--dcc-password <text>`** sets the DeviceCommunicationControl password at
+  start-up (default "", none required), as in the rest of the series; `--help`
+  lists it, and the console says when one is set (never what it is). It replaces
+  the `DCC_PASSWORD` constant and the local `PasswordAccepted()`: the check is
+  `CASExampleHelper::PasswordMatches()`.
+- **Wire Test `tests/dcc_test.py`:** wrong or missing password refused with
+  SECURITY / `password-failure`, deprecated `disable` refused with
+  `service-request-denied`, `disable-initiation` and `enable` accepted, and no
+  password required when none is set.
+
 ### Changed
+
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- `tests/discovery_test.py` names the Network Port properties it checks instead
+  of citing tracker issue numbers.
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
 - **README** in the series' section order, with links to bacnetstack.com (the
@@ -19,8 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   section says why there is no `STACK_OPTION_PROFILE_B_AS` preset to use.
 - **main.cpp** sections numbered 1..4 by what they do; the header names
   `--deviceName` and no longer names a stack commit; the property-callback,
-  Network Port and run-loop comments link the matching bacnetstack.com pages;
-  the password check is one `PasswordAccepted()` function.
+  Network Port and run-loop comments link the matching bacnetstack.com pages.
 - **TODO, TUTORIAL, PICS, tests/README, AGENTS:** plain words ("the stack's
   public API"), no private stack links, internal stack names, test-tool runs or
   history notes; the stack-header check moved to AGENTS.md. `docs/plan.md`

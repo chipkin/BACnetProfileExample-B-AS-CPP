@@ -33,7 +33,7 @@ supports today, in C++. It listens on **BACnet/IP (UDP 47808)**, answers
 
 > **Versions:** this document describes **example v1.1.1**, built and verified
 > against **CAS BACnet Stack 6.0.23** (`6.x` @ `1e7dffe2b`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.6.1**.
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.7.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -87,9 +87,9 @@ one, answers SECURITY / `password-failure`.
 
 ### Communication control (DM-DCC-B)
 
-DeviceCommunicationControl is password-checked: `PasswordAccepted()` in
-`main.cpp` compares the request's password with the `DCC_PASSWORD` constant.
-This example's password is empty (`""`), so it accepts any request; set it to
+DeviceCommunicationControl is password-checked: the callback in `main.cpp`
+compares the request's password with the one given by `--dcc-password`. The
+default is empty (`""`), so it accepts any request; pass `--dcc-password` to
 require one. The stack runs the enable/disable state machine and the optional
 re-enable timer. At Protocol_Revision 30 the stack refuses the deprecated plain
 `disable` with `service-request-denied`; use `disable-initiation`.
@@ -127,7 +127,7 @@ checked against. A client's AuthRequest is answered with a Reject
 | ReadProperty | Responds to property reads (DS-RP-B). |
 | Who-Is / I-Am | Answers Who-Is with I-Am, and broadcasts an I-Am on start-up (DM-DDB-B). |
 | Who-Has / I-Have | Answers Who-Has with I-Have (DM-DOB-B). |
-| DeviceCommunicationControl | `enable` and `disable-initiation`, optionally timed, with the `DCC_PASSWORD` password (DM-DCC-B). |
+| DeviceCommunicationControl | `enable` and `disable-initiation`, optionally timed, with the `--dcc-password` password (DM-DCC-B). |
 
 ### Object types
 
@@ -239,7 +239,7 @@ Expected output:
 ```
 BACnet Authorization Server (B-AS) Example - C++ v1.1.1
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.6.1
+Common helper (common/) version: 3.7.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
 FYI: Device 389023 ("Chipkin Example B-AS") ready. Vendor ID 389. Press 'h' for help.
@@ -268,12 +268,10 @@ firewall. To use a different port, pass `--port` (see below).
 | `--port <n>` | `47808` | UDP port to listen on (BACnet/IP). |
 | `--deviceID <n>` | `389023` | The device's BACnet instance number (BACnet requires this to be configurable). |
 | `--deviceName <text>` | `Chipkin Example B-AS` | The Device object's `Object_Name`, 1..255 bytes, no control characters. It must be unique across the BACnet internetwork, so give every unit its own (BACnet requires it to be configurable, like the instance). An invalid value prints a warning and keeps the default. |
+| `--dcc-password <text>` | `""` (none) | The DeviceCommunicationControl password. Empty = no password required; with one set, a wrong or missing password is refused with SECURITY / `password-failure`. It crosses the wire in plaintext. |
 | `--xml` | off | Print every received and sent BACnet message as an indented XML block instead of a one-line summary (very verbose; for protocol debugging). |
 | `--help`, `-h` | - | Show usage and exit. |
 | `--version` | - | Print the example, stack, and `common/` helper versions, then exit. |
-
-The DeviceCommunicationControl password is not an option: it is the
-`DCC_PASSWORD` constant in `main.cpp`.
 
 ### Interactive commands
 
@@ -328,7 +326,9 @@ example and act as a BACnet client, talking to it over BACnet/IP (UDP) from
 outside, as a real controller would. Here the client discovers the device -
 Who-Is, the Device's `Object_List`, then for every object its `Property_List`
 and a ReadProperty of every property it lists. Every read must come back as a
-value; an Error, Reject or Abort fails the run. Python 3 standard library only:
+value; an Error, Reject or Abort fails the run. A second script starts the
+device with `--dcc-password` and checks DeviceCommunicationControl: a wrong or
+missing password is refused, `disable-initiation` and `enable` are accepted. Python 3 standard library only:
 
 ```bash
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBAS          # Linux/macOS

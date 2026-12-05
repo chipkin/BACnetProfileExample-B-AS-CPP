@@ -31,12 +31,13 @@ skipped by someone who only reads the code. The full checklist for a new device 
 on bacnetstack.com:
 [New-device checklist](https://bacnetstack.com/documentation/getting-started/new-device-checklist/).
 
-**Require a DeviceCommunicationControl password** - set `DCC_PASSWORD` in
-`main.cpp` to a non-empty string. With it empty (the shipped default), the
-device accepts any `DeviceCommunicationControl` request; with it set, a
-mismatched password is rejected with SECURITY / `password-failure`.
-`PasswordAccepted()` compares the length first, then the bytes (a wire
-`CharacterString` may contain embedded NULs, so never `strcmp` it). The password
+**Require a DeviceCommunicationControl password** - start the example with
+`--dcc-password <text>`. With none (the default), the device accepts any
+`DeviceCommunicationControl` request; with one set, a mismatched password is
+rejected with SECURITY / `password-failure`. `CASExampleHelper::PasswordMatches()`
+compares the length first, then the bytes (a wire `CharacterString` may contain
+embedded NULs, so never `strcmp` it). In your product, read the password from
+your own configuration. The password
 crosses the wire in plaintext, so it guards against accidents, not attackers.
 
 **Once AA-AS-B is unblocked** - see [TODO.md](TODO.md). Implementing it means
@@ -190,8 +191,8 @@ rather than against "it looked fine in the explorer":
    WriteProperty and ReadPropertyMultiple to any object.
 5. Exercise `DeviceCommunicationControl`: `disable-initiation` and `enable` get
    a SimpleACK; the deprecated `disable` (1) is rejected by the stack itself
-   (`service-request-denied`) at Protocol_Revision >= 20; a wrong password (if
-   `DCC_PASSWORD` is set) is rejected with `password-failure`.
+   (`service-request-denied`) at Protocol_Revision >= 20; a wrong password (with
+   `--dcc-password` set) is rejected with `password-failure`.
 
 ### Keeping the PICS honest
 
@@ -227,5 +228,5 @@ not in `accepted`, comes out as a ⚠ row - that is a defect, not a feature.
 | Client sends Who-Is but sees no I-Am | Firewall is blocking UDP 47808, or the client and device are on different subnets (Who-Is is a broadcast). Allow the port; test on the same subnet first. |
 | Replies show an unexpected device instance or vendor | Another BACnet device is already answering on this host/port. On Linux/macOS two processes can share the port and both reply; on Windows the example asks for `SO_EXCLUSIVEADDRUSE` (`common/SimpleUDP.cpp`) so this shows up as a bind failure instead. Stop the other device, or use `--port`. |
 | `DeviceCommunicationControl` with `enableDisable = disable (1)` is rejected | Expected. Protocol_Revision >= 20 deprecates the plain "disable" value; the stack itself rejects it with `service-request-denied` even though this callback would accept it. Send `disable-initiation` (2) instead. |
-| `DeviceCommunicationControl` rejected with SECURITY / `password-failure` | `DCC_PASSWORD` is set to a non-empty value and the request's password did not match it byte-for-byte (comparison is length-first, not `strcmp`, because a wire string may contain embedded NULs). |
+| `DeviceCommunicationControl` rejected with SECURITY / `password-failure` | The example was started with `--dcc-password` and the request's password did not match it byte-for-byte (comparison is length-first, not `strcmp`, because a wire string may contain embedded NULs). |
 | An AuthRequest is answered with a Reject (`unrecognized-service`) | Expected - AA-AS-B is not implemented: AuthRequest is not in the stack's public API yet (stack #2043). See [TODO.md](TODO.md). |

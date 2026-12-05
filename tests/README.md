@@ -52,6 +52,21 @@ instance, executable name and port differ.
 4. Network Port 1's **`IP_DNS_Server` (406)**, **`FD_BBMD_Address` (418)** and
    **`FD_Subscription_Lifetime` (419)** are each listed and read as a value.
 
+## `dcc_test.py` - DeviceCommunicationControl with `--dcc-password`
+
+The device is started with `--dcc-password olive`.
+
+1. The console says a password is required, and does not print it.
+2. **When it fails:** `disable-initiation` with a wrong password, and with none,
+   -> SECURITY / `password-failure`; the deprecated plain `disable` with the right
+   password -> SERVICES / `service-request-denied` (Protocol_Revision 30). The
+   device still answers a ReadProperty.
+3. `disable-initiation` with the right password -> SimpleACK; the device keeps
+   answering ReadProperty and Who-Is (it stops initiating, not answering - and it
+   initiates nothing after its start-up I-Am, so there is nothing to watch stop).
+4. `enable` with the right password -> SimpleACK.
+5. Started without `--dcc-password`, a request with no password is accepted.
+
 ## Results
 
 Run 2026-10-15, stack `6.x` @ `64b2cfac5` (6.0.23):
