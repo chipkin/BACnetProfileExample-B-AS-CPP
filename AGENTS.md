@@ -95,7 +95,7 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   grep -n "BACNET_STACK_TESTTOOL" submodules/cas-bacnet-stack/source/BACnetAuthRequestProcessor.h
   ```
 
-  At 6.1.2 (`83e04a2d`) the policy exports are only in
+  At 6.3.0 (`343774c8`) the policy exports are only in
   `CASBACnetStackTestToolDLL.h`, the AuthRequest processor compiles only with
   `BACNET_STACK_TESTTOOL`, and the customer header says AuthRequest is executed
   only by a test-tool build. If the exports move to `CASBACnetStackDLL.h` and a

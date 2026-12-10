@@ -11,7 +11,7 @@ what the example does today.
 
 ## 1. AuthRequest cannot be executed (AA-AS-B)
 
-Tracked by the stack team as stack #2043 (still open at 6.1.2).
+Tracked by the stack team as stack #2043 (still open at 6.3.0).
 
 - **What:** AuthRequest is not in the stack's public API yet, and neither is a
   way to configure the access policies a request is checked against (L.14.1
