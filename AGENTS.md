@@ -28,7 +28,7 @@ This repository is self-contained:
   hand-edit between the `OBJECTS-PROPERTIES` markers.
 - `docs/objects.json` - the input to that generator. Update it in the same change
   as any `main.cpp` change that adds an object or a `GetProperty*` branch.
-- `TODO.md` - the AA-AS-B gap, with evidence and the filed stack issue.
+- `TODO.md` - the AA-AS-B gap and the stack issue that tracks it.
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack** as a git submodule
   (private; compiled from source). After cloning, run
   `git submodule update --init --recursive`.
@@ -58,8 +58,8 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBAS [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"]   # Linux/macOS
-.\build\Release\BACnetExampleBAS.exe [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"]   # Windows
+./build/BACnetExampleBAS [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"] [--dcc-password <text>] [--xml]   # Linux/macOS
+.\build\Release\BACnetExampleBAS.exe [--port 47808] [--deviceID 389023] [--deviceName "Chipkin Example B-AS"] [--dcc-password <text>] [--xml]   # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1.
@@ -72,11 +72,12 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   Protocol_Revision 30. This repo intentionally does NOT enable WriteProperty
   or ReadPropertyMultiple - they are not part of B-AS's required set.
 - DeviceCommunicationControl (DM-DCC-B): the stack runs the enable/disable state
-  machine; the `DeviceCommunicationControl` callback just validates `DCC_PASSWORD`
-  and logs. The deprecated plain `disable` (1) is rejected by the stack at
-  Protocol_Revision >= 20 - only `enable` (0) and `disable-initiation` (2) apply.
-  This callback has no fallback error code: it must set `*errorCode` on every
-  `false` return.
+  machine; the `DeviceCommunicationControl` callback checks the password with
+  `CASExampleHelper::PasswordMatches()` against `--dcc-password` (default "",
+  none required) and logs. The deprecated plain
+  `disable` (1) is rejected by the stack at Protocol_Revision >= 20 - only
+  `enable` (0) and `disable-initiation` (2) apply. Set `*errorCode` on every
+  `false` return: an unset code goes out as SECURITY / password-failure.
 - Every `GetProperty*` callback ends with `uint32_t* errorCode`. Leave it alone
   on a catch-all decline (the stack's decline-and-fabricate default answers
   required properties this app does not serve); set it only where this device
@@ -87,9 +88,20 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   and must not be faked.** Do not add a
   `BACnetStack_AddAuthorizationPolicy` call or any other test-tool-only export
   to this repo - it would require `BACNET_STACK_TESTTOOL`, which this series
-  forbids. Re-verify [TODO.md](TODO.md)'s grep against the pinned stack header
-  before assuming this is still true; if the export has moved to the customer
-  surface, implement AA-AS-B and delete the TODO entry.
+  forbids. Re-check against the stack before assuming this is still true:
+
+  ```
+  grep -n "AuthRequest\|AddAuthorizationPolicy" submodules/cas-bacnet-stack/source/CASBACnetStackDLL.h
+  grep -n "BACNET_STACK_TESTTOOL" submodules/cas-bacnet-stack/source/BACnetAuthRequestProcessor.h
+  ```
+
+  At 6.3.0 (`343774c8`) the policy exports are only in
+  `CASBACnetStackTestToolDLL.h`, the AuthRequest processor compiles only with
+  `BACNET_STACK_TESTTOOL`, and the customer header says AuthRequest is executed
+  only by a test-tool build. If the exports move to `CASBACnetStackDLL.h` and a
+  customer build answers AuthRequest, implement AA-AS-B and delete the TODO
+  entry. Keep these internal names out of README, TODO, PICS and code comments:
+  customers cannot see or use them.
 - **Never edit `common/` in this repo alone** - it is a vendored copy shared by
   every example in the series, with its own version (`COMMON_VERSION`) and
   changelog (`common/CHANGELOG.md`). To change it: edit, bump the version, add
@@ -97,8 +109,8 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 
 ## How to verify a change
 
-The Wire Tests in `tests/` automate the discovery half of this (README "Wire
-Tests"): `python3 tests/run_wire_tests.py --exe build/BACnetExampleBAS`. Run them
+The Wire Tests in `tests/` automate discovery and DeviceCommunicationControl
+(README "Wire Tests"): `python3 tests/run_wire_tests.py --exe build/BACnetExampleBAS`. Run them
 after any change. Beyond them, verification is behavioural:
 
 1. Build, then run one instance on a clear UDP port.
@@ -111,10 +123,19 @@ after any change. Beyond them, verification is behavioural:
    `unrecognized-service` - neither is part of this profile's required set.
 5. **DeviceCommunicationControl**: confirm `disable-initiation` and `enable`
    SimpleACK, the deprecated `disable` is rejected (service-request-denied), and a
-   wrong password (if `DCC_PASSWORD` is set) is rejected (password-failure).
+   wrong password (with `--dcc-password` set) is rejected (password-failure).
 6. If you changed the objects or their properties, regenerate `docs/PICS.md`
    (`python tools/gen-objects-properties.py BACnetProfileExample-B-AS-CPP` from
    the series root) and confirm no row comes out flagged with ⚠.
+
+## Where the code came from
+
+Copy-source bookkeeping, kept here rather than in the customer-facing files:
+`main.cpp` started from B-SS-CPP (the three sensor objects and the Network
+Port). The DeviceCommunicationControl section and `--dcc-password` match
+B-AAC-CPP's. `tests/discovery_test.py` was copied from B-SS-CPP (`da3e96f`);
+only the device instance, executable name and port differ. `tests/dcc_test.py`
+follows B-SS-CPP's (`fbbfd63`), written against this repo's wiretest 0.6.0.
 
 ## Releasing
 

@@ -18,13 +18,13 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-AS |
 | **Product Model Number** | CAS BACnet Stack Example - B-AS |
-| **Application Software Version** | 1.1.1 |
-| **Firmware Revision** | 6.0.23.0 (the CAS BACnet Stack version) |
+| **Application Software Version** | 1.2.0 |
+| **Firmware Revision** | 6.3.0.0 (the CAS BACnet Stack version) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 |
 
 **Product Description:** a BACnet/IP device demonstrating the B-AS
-(Authorization Server) profile's DS/DM base. It presents three read-only
+(Authorization Server) profile, except AA-AS-B. It presents three read-only
 sensor objects (Analog Input, Binary Input, Multi-State Input), answers
 ReadProperty for every required property of every object, is discoverable by
 Who-Is / I-Am and Who-Has / I-Have, and responds to
@@ -35,12 +35,11 @@ implementers of the B-AS profile.
 ## 2. BACnet standardized device profile (Annex L)
 
 **B-AS - BACnet Authorization Server.** This is a **Blocked Example**: the
-stack cannot yet perform the B-AS Profile Function (issuing access tokens,
-Annex L.14.1) through its customer interface - stack
-[#2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043).
+stack cannot yet do what a B-AS is for (issuing access tokens, Annex L.14.1)
+through its public API - stack #2043.
 
-This device claims the B-AS profile's DS/DM base - **not the full profile**,
-because AA-AS-B is not implemented (see section 3). Because the implemented
+This device implements every B-AS BIBB except AA-AS-B - **not the full
+profile** (see section 3). Because the implemented
 BIBBs are a superset of B-GENERAL's, this device also satisfies
 **B-GENERAL** (Annex L.8); that is subsumption, not a second claim.
 
@@ -54,17 +53,10 @@ BIBBs are a superset of B-GENERAL's, this device also satisfies
 | DM-DCC-B | Device Management - DeviceCommunicationControl - B | yes |
 | AA-AS-B | Authorization Server - B (K.9.5) | **no** |
 
-**AA-AS-B is not implemented.** At the Stack Pin (`6.x` @ `1e7dffe2b`,
-6.0.23), the policy exports an Authorization Server needs
-(`BACnetStack_AddAuthorizationPolicy`, `SetAuthorizationPolicyEntry`,
-`SetAuthorizationPolicyEnabled`) exist only in `CASBACnetStackTestToolDLL.h`,
-and the AuthRequest service handler compiles only with
-`BACNET_STACK_TESTTOOL` - neither is on the customer-facing
-`CASBACnetStackDLL.h` surface this series builds against. A customer build
-refuses AuthRequest and has no policy to evaluate one against. The stack owner
-ruled on 2026-10-15 that these are not promoted for now. Full evidence is in
-[TODO.md](../TODO.md). Stack issue:
-[chipkin/cas-bacnet-stack#2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043).
+**AA-AS-B is not implemented.** AuthRequest is not in the stack's public API
+yet, and neither is a way to configure the access policies a request is checked
+against (stack #2043). An AuthRequest is answered with a Reject
+(`unrecognized-service`). See [TODO.md](../TODO.md).
 
 No other BIBBs are supported. In particular this device does **not** support
 DS-WP-B (WriteProperty), DS-RPM-B (ReadPropertyMultiple), DS-COV-B, any alarm
@@ -88,26 +80,24 @@ response to Who-Is.
 `disable-initiation` (2); the deprecated plain `disable` (1) is rejected by the
 stack itself at Protocol_Revision >= 20 with `service-request-denied`, even
 though the application callback would accept it. An optional password is
-checked when `DCC_PASSWORD` is configured (shipped empty, so any password is
-accepted).
+checked when one is set with `--dcc-password` (default empty, so any password
+is accepted).
 
 Any other confirmed service - including WriteProperty, ReadPropertyMultiple,
-and AuthRequest - is rejected or unanswered. That is the profile boundary
-documented above, not a limitation to work around (except for AuthRequest,
-which is the AA-AS-B gap itself).
+and AuthRequest - is answered with a Reject (`unrecognized-service`). That is
+the profile boundary documented above, not a limitation to work around (except
+for AuthRequest, which is the AA-AS-B gap itself).
 
 ## 5. Segmentation capability
 
 Segmentation is **supported in both directions**
-(`Segmentation_Supported` = `segmented-both`), by the stack: at `6.x` @
-`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
-#2992), and this example keeps the stack's defaults - `Max_Segments_Accepted`
+(`Segmentation_Supported` = `segmented-both`), by the stack: its default
+build compiles `STACK_OPTION_SEGMENTATION` in, and this example keeps the stack's defaults - `Max_Segments_Accepted`
 16 and `APDU_Segment_Timeout` read on the wire. Table 12-13 footnote 1: "These
 properties are required if, and shall be present only if, segmentation of any
 kind is supported" - they are not rows in section 11 because its generator
 lists only unconditionally required properties. `Max_APDU_Length_Accepted` is
-1476 octets, the BACnet/IP maximum. (At the previous pin, `abd4cee1`, this
-example answered `no-segmentation`.)
+1476 octets, the BACnet/IP maximum.
 
 ## 6. Standard object types supported
 
@@ -144,7 +134,7 @@ read every listed property of every object.
 ## 8. Device address binding
 
 Static device binding is **not supported**. The device answers Who-Is/Who-Has
-and does not initiate any confirmed request, so it never needs to bind a peer.
+and does not initiate any confirmed request, so it never needs to bind another device.
 
 ## 9. Networking options
 
@@ -256,5 +246,4 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 - [README.md](../README.md) - what this example is and how to build it.
 - [TUTORIAL.md](../TUTORIAL.md) - how to extend it, and how to keep this
   document honest when you do.
-- [TODO.md](../TODO.md) - the AA-AS-B gap, with evidence and the filed stack
-  issue.
+- [TODO.md](../TODO.md) - the AA-AS-B gap.

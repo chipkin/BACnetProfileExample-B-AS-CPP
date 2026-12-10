@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
+### Added
+
+- **`--dcc-password <text>`** sets the DeviceCommunicationControl password at
+  start-up (default "", none required), as in the rest of the series; `--help`
+  lists it, and the console says when one is set (never what it is). It replaces
+  the `DCC_PASSWORD` constant and the local `PasswordAccepted()`: the check is
+  `CASExampleHelper::PasswordMatches()`.
+- **Wire Test `tests/dcc_test.py`:** wrong or missing password refused with
+  SECURITY / `password-failure`, deprecated `disable` refused with
+  `service-request-denied`, `disable-initiation` and `enable` accepted, and no
+  password required when none is set.
+
+### Changed
+
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- `tests/discovery_test.py` names the Network Port properties it checks instead
+  of citing tracker issue numbers.
+
+- Updated to CAS BACnet Stack 6.x `343774c8` (6.3.0, 2026-12-09). The PICS
+  Firmware Revision is now 6.3.0.0, and the VeriBACnet project (device snapshot,
+  EPICS and IUT description) is re-captured from the 6.3.0 build.
+- **README** in the series' section order, with links to bacnetstack.com (the
+  B-AS profile, each BIBB, building, presets, troubleshooting,
+  DeviceCommunicationControl, the references) and the regenerated profile
+  table. The Blocked Example note is short and says what a client sees: an
+  AuthRequest is answered with a Reject (`unrecognized-service`). The
+  DeviceCommunicationControl section moved under "The scenario". The Build
+  section says why there is no `STACK_OPTION_PROFILE_B_AS` preset to use.
+- **main.cpp** sections numbered 1..4 by what they do; the header names
+  `--deviceName` and no longer names a stack commit; the property-callback,
+  Network Port and run-loop comments link the matching bacnetstack.com pages.
+- **TODO, TUTORIAL, PICS, tests/README, AGENTS:** plain words ("the stack's
+  public API"), no private stack links, internal stack names, test-tool runs or
+  history notes; the stack-header check moved to AGENTS.md. `docs/plan.md`
+  removed.
+- `common/` 3.7.0 also keeps the device clock it hands the stack
+  (`SetClockOffsetSeconds`, `GetDeviceTime`), for the examples that execute
+  TimeSynchronization; this example does not, so nothing changes here.
+- `wiretest/` (the series' shared test harness) updated from 0.6.0 to 0.7.0. It
+  only adds helpers; the Wire Tests are unchanged.
+- CI: the checkout no longer leaves the access token in `.git/config`
+  (`persist-credentials: false`). The Wire Tests step is named "Wire Tests": it
+  runs every script in `tests/`, not only discovery.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
+
+### Fixed
+
+- The DeviceCommunicationControl comment no longer says an unset `errorCode`
+  goes out as `success`: the stack presets SECURITY / password-failure.
+- The dead Network Port `APDU_Length` branch in `GetPropertyUnsignedInteger`
+  is removed: the stack answers it.
+- The Get-callback comment and TUTORIAL no longer say a declined
+  `Object_Name` reads "undefined" (it reads `Object <type>,<instance>`).
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4).
+
 ## [1.1.1] - 2026-11-02
 
 Built on CAS BACnet Stack 6.x (`1e7dffe2b`).
