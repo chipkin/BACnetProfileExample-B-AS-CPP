@@ -1,6 +1,6 @@
 # TODO - known gaps
 
-At v1.2.0, CAS BACnet Stack `6.x` @ `343774c8d` (6.3.0). Re-check every entry
+At v1.2.0, CAS BACnet Stack `6.x` @ `1cafa459b` (6.4.0). Re-check every entry
 whenever the stack version changes.
 
 **This is a Blocked Example.** What a B-AS is for, issuing access tokens to
@@ -11,7 +11,7 @@ what the example does today.
 
 ## 1. AuthRequest cannot be executed (AA-AS-B)
 
-Tracked by the stack team as stack #2043 (still open at 6.3.0).
+Tracked by the stack team as stack #2043 (still open at 6.4.0).
 
 - **What:** AuthRequest is not in the stack's public API yet, and neither is a
   way to configure the access policies a request is checked against (L.14.1
